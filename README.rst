@@ -1,7 +1,7 @@
 OpenSSH Public Key Parser for Python
 ====================================
 
-.. image:: https://github.com/torsten-online/python-sshpubkeys/workflows/Run%20python%20tests/badge.svg
+.. image:: https://github.com/ojarva/python-sshpubkeys/workflows/Run%20python%20tests/badge.svg
 
 Major changes between versions 2 and 3
 --------------------------------------

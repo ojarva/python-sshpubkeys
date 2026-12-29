@@ -189,3 +189,21 @@ loop_invalid_authorized_keys(list_of_invalid_authorized_keys)
 
 if __name__ == '__main__':
     unittest.main()
+
+ISSUE_91_KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFmZ5RRsMgqqqh3FrCC0JenCE97dIu+vZOrzAjYFfOBq my_ed25519"
+
+
+class TestAuthorizedKeysIssue91(unittest.TestCase):
+    def test_tab_separates_options_from_key(self):
+        ssh = SSHKey('command="date"\t\t' + ISSUE_91_KEY)
+        ssh.parse()
+        self.assertEqual(ssh.options, {"command": ["date"]})
+
+    def test_escaped_double_quote_in_option_value(self):
+        ssh = SSHKey('command="echo \'one\\"two\'" ' + ISSUE_91_KEY)
+        ssh.parse()
+        self.assertEqual(ssh.options, {"command": ["echo 'one\"two'"]})
+
+    def test_unquoted_option_value_is_rejected(self):
+        ssh = SSHKey("command=date " + ISSUE_91_KEY)
+        self.assertRaises(InvalidOptionsError, ssh.parse)

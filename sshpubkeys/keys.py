@@ -81,6 +81,24 @@ class _ECVerifyingKey:
         return self.pubkey.verify(signature, data, ec.ECDSA(self.default_hashfunc))
 
 
+def _unquote_option_value(value):
+    """Remove surrounding quotes and unescape backslash-escaped characters."""
+    inner = value[1:-1]
+    out = []
+    escaped = False
+    for character in inner:
+        if escaped:
+            out.append(character)
+            escaped = False
+        elif character == "\\":
+            escaped = True
+        else:
+            out.append(character)
+    if escaped:
+        out.append("\\")
+    return "".join(out)
+
+
 class AuthorizedKeysFile:  # pylint:disable=too-few-public-methods
     """Represents a full authorized_keys file.
 
@@ -263,13 +281,20 @@ class SSHKey:  # pylint:disable=too-many-instance-attributes
         # Terribly inefficient way to remove options, but hey, it works.
         if not data.startswith("ssh-") and not data.startswith("ecdsa-") and not data.startswith("sk-"):
             quote_open = False
+            escaped = False
             for i, character in enumerate(data):
+                if escaped:
+                    escaped = False
+                    continue
+                if character == "\\":
+                    escaped = True
+                    continue
                 if character == '"':  # only double quotes are allowed, no need to care about single quotes
                     quote_open = not quote_open
                 if quote_open:
                     continue
-                if character == " ":
-                    # Data begins after the first space
+                if character in " 	":
+                    # Data begins after the first space or tab
                     options_raw = data[:i]
                     data = data[i + 1:]
                     break
@@ -308,13 +333,16 @@ class SSHKey:  # pylint:disable=too-many-instance-attributes
     def parse_options(self, options):
         """Parses ssh options string."""
         quote_open = False
+        escaped = False
         parsed_options = {}
 
         def parse_add_single_option(opt):
             """Parses and validates a single option, and adds it to parsed_options field."""
             if "=" in opt:
                 opt_name, opt_value = opt.split("=", 1)
-                opt_value = opt_value.replace('"', '')
+                if len(opt_value) < 2 or not opt_value.startswith('"') or not opt_value.endswith('"'):
+                    raise InvalidOptionsError(f"{opt_name} option value must be quoted.")
+                opt_value = _unquote_option_value(opt_value)
             else:
                 opt_name = opt
                 opt_value = True
@@ -335,6 +363,12 @@ class SSHKey:  # pylint:disable=too-many-instance-attributes
         start_of_current_opt = 0
         i = 1  # Need to be set for empty options strings
         for i, character in enumerate(options):
+            if escaped:
+                escaped = False
+                continue
+            if character == "\\":
+                escaped = True
+                continue
             if character == '"':  # only double quotes are allowed, no need to care about single quotes
                 quote_open = not quote_open
             if quote_open:
